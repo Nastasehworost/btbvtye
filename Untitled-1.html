@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Minesweeper</title>
+<style>
+  body { background: white; color: black; }
+  table { border-collapse: separate; border-spacing: 2px; }
+  td { width: 32px; height: 32px; text-align: center; background: black; color: white; cursor: pointer; }
+  td.open { background: white; color: black; cursor: default; }
+</style>
+</head>
+<body>
+
+<h1>Minesweeper</h1>
+<button id="restart">New game</button>
+<label><input type="checkbox" id="flagmode"> place flags</label>
+<p id="message"></p>
+<table id="field"></table>
+
+<script>
+var SIZE = 9;      // board size
+var MINES = 10;    // number of mines
+var cells = [];    // all the cells go here
+var gameOver = false;
+
+var table = document.getElementById('field');
+var message = document.getElementById('message');
+var flagMode = document.getElementById('flagmode');
+
+// start a new game
+function newGame() {
+  gameOver = false;
+  cells = [];
+  table.innerHTML = '';
+  message.textContent = '';
+
+  // build the table of cells
+  for (var y = 0; y < SIZE; y++) {
+    var row = table.insertRow();
+    for (var x = 0; x < SIZE; x++) {
+      var td = row.insertCell();
+      td.x = x;
+      td.y = y;
+      td.mine = false;
+      td.opened = false;
+      td.flagged = false;
+      td.count = 0;
+      td.onclick = leftClick;
+      td.oncontextmenu = rightClick;
+      cells.push(td);
+    }
+  }
+
+  // put mines in random cells
+  var placed = 0;
+  while (placed < MINES) {
+    var c = cells[Math.floor(Math.random() * cells.length)];
+    if (!c.mine) {
+      c.mine = true;
+      placed++;
+    }
+  }
+
+  // for each cell, count the mines around it
+  for (var i = 0; i < cells.length; i++) {
+    var near = neighbors(cells[i]);
+    for (var j = 0; j < near.length; j++) {
+      if (near[j].mine) cells[i].count++;
+    }
+  }
+}
+
+// get a cell by coordinates (or null if outside the board)
+function getCell(x, y) {
+  if (x < 0 || y < 0 || x >= SIZE || y >= SIZE) return null;
+  return cells[y * SIZE + x];
+}
+
+// list of neighboring cells
+function neighbors(c) {
+  var result = [];
+  for (var dy = -1; dy <= 1; dy++) {
+    for (var dx = -1; dx <= 1; dx++) {
+      if (dx == 0 && dy == 0) continue;
+      var n = getCell(c.x + dx, c.y + dy);
+      if (n) result.push(n);
+    }
+  }
+  return result;
+}
+
+// open a cell
+function openCell(c) {
+  if (c.opened || c.flagged) return;
+  c.opened = true;
+  c.className = 'open';
+
+  if (c.mine) {
+    c.textContent = 'bomb';
+    lose();
+    return;
+  }
+
+  if (c.count > 0) {
+    c.textContent = c.count;
+  } else {
+    // empty cell - open all its neighbors
+    var near = neighbors(c);
+    for (var i = 0; i < near.length; i++) {
+      openCell(near[i]);
+    }
+  }
+}
+
+function lose() {
+  gameOver = true;
+  message.textContent = 'You lost';
+  // show all the mines
+  for (var i = 0; i < cells.length; i++) {
+    if (cells[i].mine) {
+      cells[i].className = 'open';
+      cells[i].textContent = 'bomb';
+    }
+  }
+}
+
+// check if every cell without a mine is open
+function checkWin() {
+  for (var i = 0; i < cells.length; i++) {
+    if (!cells[i].mine && !cells[i].opened) return;
+  }
+  gameOver = true;
+  message.textContent = 'You won!';
+}
+
+// put a flag or remove it
+function toggleFlag(c) {
+  if (c.opened) return;
+  c.flagged = !c.flagged;
+  c.textContent = c.flagged ? 'flag' : '';
+}
+
+function leftClick() {
+  if (gameOver) return;
+  if (flagMode.checked) {
+    toggleFlag(this);
+    return;
+  }
+  openCell(this);
+  if (!gameOver) checkWin();
+}
+
+function rightClick(e) {
+  e.preventDefault();   // so the browser menu doesn't appear
+  if (gameOver) return;
+  toggleFlag(this);
+}
+
+document.getElementById('restart').onclick = newGame;
+newGame();
+</script>
+
+</body>
+</html>
